@@ -3,3 +3,4 @@ node_modules/
 vendor/
 *.zip
 wc-credentials.json
+build/
