@@ -54,12 +54,24 @@ before=$fails
 # Without the guard a PHP file can be requested straight from the browser,
 # outside WordPress and therefore outside every capability check the code
 # assumes has already happened.
+guard_scanned=0
 while read -r f; do
   [ -n "$f" ] || continue
+  guard_scanned=$((guard_scanned + 1))
   grep -q "defined( 'ABSPATH' )\|defined( 'WP_UNINSTALL_PLUGIN' )" "$f" \
     || { ci_annotate error "$f" 1 "Missing the guard against direct access: if ( ! defined( 'ABSPATH' ) ) { exit; }"; fails=$((fails + 1)); }
 done <<< "$(shipped_files)"
-[ "$fails" = "$before" ] && echo "  every shipped file is guarded"
+# 🔴 The count is the result, not decoration. "every shipped file is guarded"
+# is also what ZERO shipped files prints, and shipped_files() swallows a
+# dist-files.sh failure with `|| true`, so an empty list is one broken
+# .distignore away. The floor is above 1 on purpose: a pattern that wrongly
+# excludes includes/ leaves the main file behind and collapses the list
+# without emptying it. Proven by stubbing ci/dist-files.sh to print nothing.
+if [ "$guard_scanned" -lt "$MIN_SHIPPED_PHP_FILES" ]; then
+  note_fail "Only $guard_scanned shipped PHP file(s) were examined for the direct-access guard, expected at least $MIN_SHIPPED_PHP_FILES. The file list is wrong, so this check proved nothing."
+elif [ "$fails" = "$before" ]; then
+  echo "  $guard_scanned shipped PHP files examined, every one guarded"
+fi
 
 ci_step "no debug leftovers"
 if git ls-files -z '*.php' | xargs -0 grep -nE '\b(var_dump|print_r|dd)[[:space:]]*\(' ; then
@@ -86,7 +98,12 @@ done < <(git ls-files -z '*.php')
 [ "$fails" = "$before" ] && echo "  clean"
 
 ci_step "text domain"
-ci_php ci/check-textdomain.php "$TEXT_DOMAIN" . || fails=$((fails + 1))
+# --min is deliberately far below the real count. It is not an assertion about
+# how many strings this plugin has — a tight number goes red on ordinary churn
+# and gets raised until it means nothing. It asserts the scan still finds this
+# plugin's strings AT ALL, because "every translation call carries the text
+# domain" is also what this prints having found none.
+ci_php ci/check-textdomain.php "--min=$MIN_TRANSLATION_CALLS" "$TEXT_DOMAIN" . || fails=$((fails + 1))
 
 ci_step "every file the plugin loads is a file the release contains"
 # The bug this exists for: a new class file is written, required from the main
@@ -151,14 +168,30 @@ ci_step "no secrets in tracked files"
 # Deliberately narrow. Broad entropy heuristics fire on minified assets, hashes
 # and base64 images, and a check that cries wolf gets commented out — which is
 # worse than not having it. These are prefixes that mean one thing only.
+#
+# 🔴 And it says how many files it read. A pushed key is compromised even after
+# the commit is deleted, so this scan silently examining nothing is not a weak
+# check — it is the absence of one, wearing a green tick.
+#
+# The floor here is 1 and is NOT plugin-configurable, unlike the shipped-file
+# one above: this list is every tracked file with no filter that could go
+# partially wrong, so the only way it misreports is by coming out empty, and
+# any higher number would just be a guess about the plugin's size. The count on
+# the success line is what catches a list that shrank without emptying.
 before=$fails
+secrets_scanned=0
 while IFS= read -r -d '' f; do
   [ -f "$f" ] || continue
+  secrets_scanned=$((secrets_scanned + 1))
   if LC_ALL=C grep -nE '(sk-ant-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9]{32,}|ghp_[A-Za-z0-9]{30,}|gho_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{50,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' "$f"; then
     note_fail "$f looks like it contains a credential. It cannot be unpushed — rotate it."
   fi
 done < <(git ls-files -z)
-[ "$fails" = "$before" ] && echo "  nothing that looks like a key or a private key"
+if [ "$secrets_scanned" -lt 1 ]; then
+  note_fail "The credential scan examined no files at all. git tracks nothing here, so this check proved nothing."
+elif [ "$fails" = "$before" ]; then
+  echo "  $secrets_scanned tracked files read, nothing that looks like a key or a private key"
+fi
 
 ci_step "no placeholders left in the plugin header"
 # The header is the plugin's business card: wp-admin shows the author and the
