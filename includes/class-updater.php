@@ -58,14 +58,29 @@ class WC_EDM_Updater {
 	}
 
 	/**
+	 * Memoised update URI, so the plugin file is read at most once a request.
+	 *
+	 * @var string|null
+	 */
+	private static $uri = null;
+
+	/**
 	 * The repository this plugin updates from, as stated in its own header.
+	 *
+	 * Read from the header rather than a constant so that there is exactly one
+	 * place saying where updates come from — but memoised, because the filter
+	 * is registered on every request a shop serves, not just in wp-admin, and
+	 * get_file_data() opens and scans the file each time it is asked.
 	 *
 	 * @return string
 	 */
 	public static function update_uri() {
-		$data = get_file_data( WC_EDM_PLUGIN_FILE, array( 'uri' => 'Update URI' ) );
+		if ( null === self::$uri ) {
+			$data      = get_file_data( WC_EDM_PLUGIN_FILE, array( 'uri' => 'Update URI' ) );
+			self::$uri = isset( $data['uri'] ) ? trim( $data['uri'] ) : '';
+		}
 
-		return isset( $data['uri'] ) ? trim( $data['uri'] ) : '';
+		return self::$uri;
 	}
 
 	/**
