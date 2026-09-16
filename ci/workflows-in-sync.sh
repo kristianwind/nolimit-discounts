@@ -12,6 +12,7 @@
 # one appears in only one root without a stated reason.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. ci/lib.sh
 
 # Workflows that are deliberately single-forge, and why.
 declare -A only_on=(
@@ -70,15 +71,18 @@ fi
 # A workflow that does not parse produces no run — the same symptom as every
 # other trap in this file. ci.yml cannot catch its own syntax error this way,
 # but release.yml and compat.yml can be caught here rather than on the tag.
-if python3 -c 'import yaml' 2>/dev/null; then
-  for f in .github/workflows/*.yml .gitea/workflows/*.yml; do
-    [ -e "$f" ] || continue
-    python3 -c 'import sys,yaml; yaml.safe_load(open(sys.argv[1]))' "$f" \
-      || { echo "$f is not valid YAML, so it will simply never run."; fail=1; }
-  done
-else
-  echo "(PyYAML is not installed here, so the workflow files were not parsed.)"
-fi
+#
+# 🔴 This used to skip with a note when PyYAML was missing, and still printed
+# "Workflows: in sync." at the end. PyYAML is missing in exactly one place —
+# the GITEA RUNNER (measured: `import yaml` raises ModuleNotFoundError on
+# gitea/runner-images:ubuntu-latest) — which is the one forge where an
+# unparseable workflow produces no run and no error to click on. So the check
+# was switched off precisely where it was needed, and said "in sync" anyway.
+#
+# ci_python_yaml falls back to a container, so there is no skip path left: if
+# the workflows cannot be parsed, that is a failure, not a note.
+ci_python_yaml ci/check-workflows.py .github/workflows/*.yml .gitea/workflows/*.yml \
+  || fail=1
 
 [ "$fail" = 0 ] || exit 1
 echo "Workflows: in sync."
