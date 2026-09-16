@@ -84,7 +84,7 @@ done <<< "$(git ls-files '*.php')"
 [ "$fails" = "$before" ] && echo "  clean"
 
 ci_step "text domain"
-php ci/check-textdomain.php "$TEXT_DOMAIN" . || fails=$((fails + 1))
+ci_php ci/check-textdomain.php "$TEXT_DOMAIN" . || fails=$((fails + 1))
 
 ci_step "every file the plugin loads is a file the release contains"
 # The bug this exists for: a new class file is written, required from the main
@@ -107,7 +107,14 @@ for path in $referenced; do
   printf '%s\n' "$shipped" | grep -qx "$path" \
     || note_fail "The code loads '$path', but the release zip does not contain it. Committed?"
 done
-echo "  $checked plugin-relative include(s) checked"
+if [ "$checked" = 0 ]; then
+  # A check that verifies nothing must say so rather than reporting success.
+  # Not a failure: a single-file plugin, or one with an autoloader instead of
+  # a list of requires, legitimately has nothing here.
+  echo "::warning::No plugin-relative include was found to check. That is expected for a single-file plugin or an autoloader, and a broken scan otherwise."
+else
+  echo "  $checked plugin-relative include(s) checked"
+fi
 
 ci_step "one version, stated once"
 # WordPress compares the update feed against the header and nothing else, so a
