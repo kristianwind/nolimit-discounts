@@ -1,0 +1,23 @@
+# What must NOT end up in the installed plugin. ci/dist-files.sh reads this,
+# and both the release zip and the "is every shipped file guarded" check are
+# built from that one list — so a file excluded here is excluded everywhere.
+#
+# Anything left in wp-content/plugins/ can in principle be fetched over HTTP,
+# which is why internal notes and tooling are kept out rather than merely
+# ignored.
+
+.git
+.gitea
+.github
+.gitignore
+.distignore
+.DS_Store
+._*
+.idea
+.vscode
+build
+
+# The test and release machinery. It runs on a runner, never on a shop.
+ci
+tests
+docs

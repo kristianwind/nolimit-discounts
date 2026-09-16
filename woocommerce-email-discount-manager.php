@@ -1,23 +1,33 @@
 <?php
 /**
  * Plugin Name: WooCommerce Email Discount Manager
- * Plugin URI:  https://example.com/
+ * Plugin URI:  https://gitea.nolimit.dk/kw/woocommerce-email-discount-manager
+ * Update URI:  https://gitea.nolimit.dk/kw/woocommerce-email-discount-manager
  * Description: Apply discounts and show/hide shipping methods based on the customer's email address (full address, domain or partial match).
- * Version:     1.3.1
+ * Version:     1.4.0
  * Author:      WEDSMP
  * License:     GPL-2.0-or-later
  * Text Domain: wc-email-discount
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * WC requires at least: 6.0
+ * WC tested up to: 11.1.0
  * Requires Plugins: woocommerce
+ */
+
+/*
+ * "Update URI" is what makes updates work, and it is load-bearing in a second
+ * way that is easy to miss: since WordPress 5.8, a plugin that declares one is
+ * never asked about on wordpress.org. Remove the line and a .org plugin that
+ * happens to share this slug could be offered to every shop running this one.
+ * includes/class-updater.php reads it; nothing else configures the source.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WC_EDM_VERSION', '1.3.1' );
+define( 'WC_EDM_VERSION', '1.4.0' );
 define( 'WC_EDM_PLUGIN_FILE', __FILE__ );
 define( 'WC_EDM_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WC_EDM_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -61,6 +71,13 @@ final class WC_Email_Discount_Manager {
 	 * @var WC_EDM_Audit_Log|null
 	 */
 	public $audit_log = null;
+
+	/**
+	 * Update checker.
+	 *
+	 * @var WC_EDM_Updater|null
+	 */
+	public $updater = null;
 
 	/**
 	 * Class files that could not be loaded.
@@ -109,6 +126,16 @@ final class WC_Email_Discount_Manager {
 	 * Bootstrap once all plugins are loaded.
 	 */
 	public function init() {
+		// Deliberately before the WooCommerce check. Everything else here
+		// needs WooCommerce, but updates do not — and a shop that has
+		// WooCommerce switched off for an afternoon must not quietly stop
+		// receiving fixes for this plugin.
+		$updater = WC_EDM_PLUGIN_DIR . 'includes/class-updater.php';
+		if ( is_readable( $updater ) ) {
+			require_once $updater;
+			$this->updater = new WC_EDM_Updater();
+		}
+
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			add_action( 'admin_notices', array( $this, 'woocommerce_missing_notice' ) );
 			return;
