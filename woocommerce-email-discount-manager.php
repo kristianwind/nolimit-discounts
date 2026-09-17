@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: WooCommerce Email Discount Manager
+ * Plugin Name: Nolimit Discounts
  * Plugin URI:  https://gitea.nolimit.dk/kw/woo-discount-manager
  * Update URI:  https://gitea.nolimit.dk/kw/woo-discount-manager
  * Description: Apply discounts and show/hide shipping methods based on the customer's email address (full address, domain or partial match).
@@ -124,6 +124,18 @@ final class WC_Email_Discount_Manager {
 	}
 
 	/**
+	 * The label on the shared parent menu all five plugins register under.
+	 *
+	 * A brand name, so it is returned as a literal rather than run through
+	 * __(): translating it would give the product a different name in Danish.
+	 *
+	 * @return string
+	 */
+	public function shared_menu_title() {
+		return 'Nolimit';
+	}
+
+	/**
 	 * Bootstrap once all plugins are loaded.
 	 */
 	public function init() {
@@ -136,6 +148,20 @@ final class WC_Email_Discount_Manager {
 			require_once $updater;
 			$this->updater = new WC_EDM_Updater();
 		}
+
+		// Also deliberately before the WooCommerce check, and for the same
+		// reason as the updater above: the shared parent menu is registered by
+		// whichever of the five plugins boots first, and its label must not
+		// depend on whether THIS plugin got past a gate.
+		//
+		// Registered here rather than by editing includes/shared-menu.php:
+		// that file is byte-identical in all five, and which copy a site loads
+		// is decided by activation order. Changing it there would make a site
+		// with three of five updated show "Manager" or "Nolimit" depending on
+		// who booted first, and change its mind when a plugin is deactivated.
+		// The filter is idempotent, so a plugin still on the old build changes
+		// nothing.
+		add_filter( 'wpmgr_menu_title', array( $this, 'shared_menu_title' ) );
 
 		if ( ! class_exists( 'WooCommerce' ) ) {
 			add_action( 'admin_notices', array( $this, 'woocommerce_missing_notice' ) );
@@ -208,6 +234,7 @@ final class WC_Email_Discount_Manager {
 			$files = array_merge(
 				$files,
 				array(
+					'includes/shared-menu.php',
 					'includes/class-admin.php',
 					'includes/class-admin-groups.php',
 					'includes/class-admin-emails.php',

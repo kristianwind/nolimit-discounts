@@ -227,6 +227,29 @@ $request  = new WP_REST_Request( 'GET', '/' . WC_EDM_REST_API::REST_NAMESPACE . 
 $response = rest_get_server()->dispatch( $request );
 wc_edm_is( 'and they refuse an unauthenticated caller', 401, $response->get_status() );
 
+/* -------------------------------------------------------------- nolimit -- */
+
+// This plugin claims the shared parent menu's label. Asserted through the
+// filter rather than by reading the menu, because the menu is only built in an
+// admin request and this runs under WP-CLI.
+wc_edm_is(
+	'the shared menu is labelled Nolimit',
+	'Nolimit',
+	apply_filters( 'wpmgr_menu_title', 'Manager' )
+);
+
+// includes/shared-menu.php is byte-identical in all five plugins, and which
+// copy a site loads is decided by activation order. Editing it here would make
+// a site with three of five updated show one label or another depending on who
+// booted first — and PHP cannot un-declare a function, so the first copy wins
+// for the whole request. The hash is the guard: change the file and this goes
+// red rather than the behaviour going strange on somebody's shop.
+wc_edm_is(
+	'and the shared menu file is the family copy, unedited',
+	'f4862d5c3a2d24dadddaaec90c9221d61f2923964e164fd525a800ddcec63185',
+	hash_file( 'sha256', WC_EDM_PLUGIN_DIR . 'includes/shared-menu.php' )
+);
+
 /* ------------------------------------------------------------ woocommerce -- */
 
 $compatible = \Automattic\WooCommerce\Utilities\FeaturesUtil::get_compatible_plugins_for_feature( 'custom_order_tables' );
