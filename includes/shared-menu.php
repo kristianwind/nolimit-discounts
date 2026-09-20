@@ -6,18 +6,21 @@
  * │  THIS FILE IS BYTE-IDENTICAL IN EVERY MANAGER PLUGIN.                     │
  * │  Do not edit it to add something for one plugin. Extend it through the    │
  * │  `wpmgr_dashboard_cards` filter, which is what it is for.                 │
- * │  Contract version 1.0.0 — frozen. See "Why it is frozen" below.           │
+ * │  Contract version 1.1.0. See "Why it is frozen" below — and note that     │
+ * │  the two changes it has had were both paid for in load-order confusion.   │
  * └──────────────────────────────────────────────────────────────────────────┘
  *
- * The problem it solves: five plugins from the same family, each adding a
- * top-level menu, is five entries in a sidebar that already has fifteen. So
- * they share one parent, "Manager", and each adds a submenu under it.
+ * The problem it solves: a family of plugins each adding a top-level menu is
+ * a handful of entries in a sidebar that already has fifteen. So they share
+ * one parent and each adds a submenu under it. Six of them as of this
+ * writing, which is why the count is not stated anywhere it would have to be
+ * maintained.
  *
  * Three things about how it does that are load-bearing, and none is obvious.
  *
- * **1. Every declaration is guarded.** Five plugins each `require_once` their
- * own copy of this file, in one request. `require_once` only deduplicates by
- * resolved path, and these are five different paths — so without the
+ * **1. Every declaration is guarded.** Each plugin `require_once`s its own
+ * copy of this file, in one request. `require_once` only deduplicates by
+ * resolved path, and these are different paths — so without the
  * `function_exists()` guard, activating the second plugin is
  * `Fatal error: Cannot redeclare wpmgr_ensure_menu()`. A white screen on a
  * shop, caused by nothing except owning two of these plugins. It is the same
@@ -29,8 +32,16 @@
  * un-declare a function, so there is no honest way for a newer copy to replace
  * an older one that has already been loaded. The only stable answer is that
  * the file never changes. Hence: **frozen**. The parent slug, the capability,
- * the position and the filter name are a contract between five repositories
- * now, and anything new arrives through the filter.
+ * the position and the filter name are a contract between every repository in
+ * the family, and anything new arrives through the filter.
+ *
+ * 🔴 It has moved twice, and both times the cost was the same: a half-adopted
+ * change means the menu is whatever the alphabetically-first plugin's copy
+ * says, and every repository's own hash check goes green on its own side
+ * while the family disagrees. Nolimit SEO measured exactly that today — two
+ * plugins on 1.1.0 and three on 1.0.0, so a shop got the infinity glyph or
+ * the old cog depending on activation order. If this file has to change,
+ * every plugin takes it in the same hour or the change is not made.
  *
  * **3. The dashboard is built from a filter, not owned by a plugin.** If the
  * plugin that happened to register the menu is deactivated, the menu is
@@ -58,7 +69,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'WPMGR_MENU_VERSION' ) ) {
-	define( 'WPMGR_MENU_VERSION', '1.0.0' );
+	define( 'WPMGR_MENU_VERSION', '1.1.0' );
 }
 
 if ( ! defined( 'WPMGR_MENU_SLUG' ) ) {
@@ -92,18 +103,75 @@ if ( ! function_exists( 'wpmgr_ensure_menu' ) ) {
 		 */
 		$title = apply_filters( 'wpmgr_menu_title', 'Manager' );
 
+		/**
+		 * The glyph on the shared parent menu.
+		 *
+		 * An infinity sign, because the family is called Nolimit. A cog said
+		 * nothing, and there is no infinity dashicon.
+		 *
+		 * Drawn as TEXT rather than as an SVG passed to add_menu_page(), and
+		 * the reason is colour. WordPress renders a data-URI SVG as a CSS
+		 * background-image, and a background-image cannot inherit a colour —
+		 * so it stays one fixed grey while every other icon lightens on hover
+		 * and turns white on the current item. It looks subtly broken under
+		 * every admin colour scheme, including the default. A `::before`
+		 * glyph is text: it takes the colour it is given and follows all of
+		 * those states for free, with no image request.
+		 *
+		 * Filterable so that changing it later needs no edit to this file.
+		 * This file is byte-identical across the family and hash-frozen in
+		 * each plugin's CI, so an edit here is a coordinated release for all
+		 * of them; a filter is one line in one plugin.
+		 *
+		 * @param string $glyph A single character, or '' for the old cog.
+		 */
+		$glyph = apply_filters( 'wpmgr_menu_glyph', '∞' );
+
 		add_menu_page(
 			$title,
 			$title,
 			'manage_options',
 			WPMGR_MENU_SLUG,
 			'wpmgr_render_dashboard',
-			'dashicons-admin-generic',
+			// 'none' makes WordPress emit the icon wrapper with no dashicon
+			// class on it, which is the hook the style below needs. A dashicon
+			// name here would win instead, because its class carries its own
+			// ::before content.
+			'' === $glyph ? 'dashicons-admin-generic' : 'none',
 			// Just below WooCommerce (55.x) and above Appearance (60). The
 			// fractional position is not decoration: an integer collides with
 			// whatever core or another plugin put there, and the loser is
 			// simply dropped.
 			58.9
+		);
+
+		if ( '' !== $glyph ) {
+			add_action( 'admin_head', 'wpmgr_menu_glyph_style' );
+		}
+	}
+
+	/**
+	 * The one style rule the glyph needs.
+	 *
+	 * Printed in the head on every admin page, because the menu is on every
+	 * admin page — a stylesheet enqueued only on this family's own screens
+	 * would leave a blank square everywhere else.
+	 *
+	 * `font-family` has to be overridden: WordPress sets the icon wrapper to
+	 * the Dashicons font, and Dashicons has no infinity glyph, so inheriting
+	 * it renders nothing at all.
+	 */
+	function wpmgr_menu_glyph_style() {
+		$glyph = apply_filters( 'wpmgr_menu_glyph', '∞' );
+
+		if ( '' === $glyph ) {
+			return;
+		}
+
+		printf(
+			'<style>#adminmenu .toplevel_page_%1$s .wp-menu-image::before{content:"%2$s";font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:20px;font-weight:400;line-height:1.4}</style>',
+			esc_attr( WPMGR_MENU_SLUG ),
+			esc_attr( $glyph )
 		);
 	}
 
