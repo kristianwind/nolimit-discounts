@@ -50,27 +50,26 @@ done
 rm -f "$tarball"
 
 ci_step "protection against direct access"
-before=$fails
 # Without the guard a PHP file can be requested straight from the browser,
 # outside WordPress and therefore outside every capability check the code
 # assumes has already happened.
-guard_scanned=0
-while read -r f; do
-  [ -n "$f" ] || continue
-  guard_scanned=$((guard_scanned + 1))
-  grep -q "defined( 'ABSPATH' )\|defined( 'WP_UNINSTALL_PLUGIN' )" "$f" \
-    || { ci_annotate error "$f" 1 "Missing the guard against direct access: if ( ! defined( 'ABSPATH' ) ) { exit; }"; fails=$((fails + 1)); }
-done <<< "$(shipped_files)"
-# 🔴 The count is the result, not decoration. "every shipped file is guarded"
-# is also what ZERO shipped files prints, and shipped_files() swallows a
-# dist-files.sh failure with `|| true`, so an empty list is one broken
-# .distignore away. The floor is above 1 on purpose: a pattern that wrongly
-# excludes includes/ leaves the main file behind and collapses the list
-# without emptying it. Proven by stubbing ci/dist-files.sh to print nothing.
-if [ "$guard_scanned" -lt "$MIN_SHIPPED_PHP_FILES" ]; then
-  note_fail "Only $guard_scanned shipped PHP file(s) were examined for the direct-access guard, expected at least $MIN_SHIPPED_PHP_FILES. The file list is wrong, so this check proved nothing."
-elif [ "$fails" = "$before" ]; then
-  echo "  $guard_scanned shipped PHP files examined, every one guarded"
+#
+# 🔴 Tokenised by ci/check-abspath.php, not grepped. The grep version asked
+# whether the words appeared anywhere in the file, so a COMMENT saying the
+# guard was handled elsewhere passed it. Measured with a planted file whose
+# only mention was in a comment: "15 shipped PHP files examined, every one
+# guarded" — green over a file with no guard at all.
+#
+# The count and the floor stay: "every shipped file is guarded" is also what
+# zero shipped files prints, and shipped_files() swallows a dist-files.sh
+# failure with `|| true`. The floor is above 1 because a bad .distignore
+# pattern can collapse the list without emptying it.
+shipped_php=$(shipped_files)
+if [ -z "$shipped_php" ]; then
+  note_fail "No shipped PHP files were listed at all. The file list is wrong, so this check proved nothing."
+else
+  # shellcheck disable=SC2086
+  ci_php ci/check-abspath.php "--min=$MIN_SHIPPED_PHP_FILES" $shipped_php || fails=$((fails + 1))
 fi
 
 ci_step "no debug leftovers"
