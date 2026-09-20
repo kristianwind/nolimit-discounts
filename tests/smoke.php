@@ -314,17 +314,13 @@ wc_edm_is(
 	isset( $wc_edm_mine[0]['colour'] ) ? $wc_edm_mine[0]['colour'] : null
 );
 
-// includes/shared-menu.php is byte-identical in all five plugins, and which
-// copy a site loads is decided by activation order. Editing it here would make
-// a site with three of five updated show one label or another depending on who
-// booted first — and PHP cannot un-declare a function, so the first copy wins
-// for the whole request. The hash is the guard: change the file and this goes
-// red rather than the behaviour going strange on somebody's shop.
-wc_edm_is(
-	'and the shared menu file is the family copy, unedited',
-	'f4862d5c3a2d24dadddaaec90c9221d61f2923964e164fd525a800ddcec63185',
-	hash_file( 'sha256', WC_EDM_PLUGIN_DIR . 'includes/shared-menu.php' )
-);
+// The frozen hash of includes/shared-menu.php is asserted in ci/static.sh
+// against WPMGR_MENU_SHA in ci/plugin.conf, and deliberately NOT repeated
+// here: two copies of the same constant drift, and the one that drifts is the
+// one nobody remembers to update. What is worth asserting at runtime is a
+// different fact — that the file is actually loaded in a real install, which
+// the parent-menu assertion above already proves, since wpmgr_ensure_menu()
+// only exists if it was.
 
 /* ------------------------------------------------------------ woocommerce -- */
 
