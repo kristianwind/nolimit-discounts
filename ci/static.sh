@@ -451,6 +451,18 @@ for field in 'Plugin Name' 'Description' 'Author' 'Author URI' 'Plugin URI'; do
 done
 [ "$fails" = "$before" ] && echo "  name, description, author and links are all filled in"
 
+ci_step "the documentation still describes this tree"
+# A document nobody checks goes stale, and the expensive half is not "does the
+# file exist" — it is whether docs/CONTRACT.md and the source still name the
+# same hooks, in both directions. A hook we offer and never documented is a
+# name a sibling plugin cannot discover without reading our source; a row whose
+# hook we since renamed is a comment describing a tree that is not this one.
+#
+# Ported from woo-security-manager 52dd99d. Its floors and its hook prefix come
+# from ci/plugin.conf and it refuses rather than defaulting — see the note in
+# the file about why the prefix cannot be derived from TEXT_DOMAIN.
+ci_php ci/check-docs.php . || fails=$((fails + 1))
+
 ci_step "the compatibility headers still tell the truth"
 # Advisory, never fatal. WordPress ships a new version whether or not anything
 # here is wrong, and a build that goes red on release day for a header nobody
