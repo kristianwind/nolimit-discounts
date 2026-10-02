@@ -36,7 +36,7 @@ for one customer could be chosen by anyone who found it — the bug that release
 fixed. **Show** is the weaker rule and reserves nothing: it offers the method
 to the group and leaves everyone else alone. 1.6.0 made show do both, which
 took ordinary methods away from strangers whenever they were listed beside a
-free one; 1.7.0 split them and turned every old show rule into only.
+free one; the next release split them and turned every old show rule into only.
 
 The plugin never leaves a customer with no shipping method at all. If applying
 the rules would empty the list, every method comes back.
