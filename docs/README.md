@@ -1,6 +1,6 @@
 # Nolimit Discounts
 
-Version 1.7.0 · a WooCommerce plugin · slug `woocommerce-email-discount-manager`
+Version 1.7.1 · a WooCommerce plugin · slug `woocommerce-email-discount-manager`
 
 Gives a customer a discount, and decides which shipping methods they may
 choose, based on the email address they check out with.
