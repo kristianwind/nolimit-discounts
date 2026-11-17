@@ -1,6 +1,6 @@
 # Releasing
 
-One release a day at most, cut by hand. Version 1.7.1 is current.
+One release a day at most, cut by hand. Version 1.8.0 is current.
 
 ## The sequence
 
@@ -45,7 +45,7 @@ is loud, an id that belongs to something else is not.
 | --- | --- | --- |
 | `ci/static.sh` | syntax, guards, text domain, no secrets, every loaded file ships, one version everywhere, the two compat files agree, no tracked file writes a git identity, the docs still describe this tree | a count on every passing line |
 | `ci/selftest.sh` | **the checkers themselves** — see below | `all N assertions passed` |
-| `ci/site-test.sh` | a real WordPress + WooCommerce + MySQL install, this plugin activated, `tests/smoke.php` run through `wp eval-file` | `All 89 assertions passed`, floored at 60 by the caller |
+| `ci/site-test.sh` | a real WordPress + WooCommerce + MySQL install, this plugin activated, `tests/smoke.php` run through `wp eval-file` | `All 100 assertions passed`, floored at 60 by the caller |
 | `.github/workflows/compat.yml` | the matrix: PHP 7.4 / 8.3 / 8.4, WP latest and nightly, WC latest and beta | one job per cell |
 
 ## The checkers are themselves tested, and that is unusual

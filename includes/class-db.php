@@ -45,6 +45,7 @@ class WC_EDM_DB {
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			name varchar(191) NOT NULL,
 			discount_percent decimal(5,2) NOT NULL DEFAULT 0.00,
+			shipping_coupons text NULL,
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id)
@@ -296,6 +297,87 @@ class WC_EDM_DB {
 			array( '%s', '%f', '%s' ),
 			array( '%d' )
 		);
+	}
+
+	/**
+	 * Coupon codes that give a customer this group's shipping rules.
+	 *
+	 * @param int $id Group ID.
+	 * @return string[] Normalised coupon codes.
+	 */
+	public static function get_group_shipping_coupons( $id ) {
+		$group = self::get_group( $id );
+
+		return $group ? self::parse_coupon_list( isset( $group->shipping_coupons ) ? $group->shipping_coupons : '' ) : array();
+	}
+
+	/**
+	 * Store the coupon codes that give a customer this group's shipping rules.
+	 *
+	 * @param int      $id    Group ID.
+	 * @param string[] $codes Coupon codes.
+	 * @return bool
+	 */
+	public static function set_group_shipping_coupons( $id, $codes ) {
+		global $wpdb;
+
+		$codes = self::parse_coupon_list( implode( ',', (array) $codes ) );
+
+		return false !== $wpdb->update(
+			self::table( 'groups' ),
+			array(
+				'shipping_coupons' => $codes ? implode( ',', $codes ) : null,
+				'updated_at'       => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * The group whose shipping rules one of these applied coupons unlocks.
+	 *
+	 * @param string[] $applied Coupon codes applied to the cart.
+	 * @return int Group ID, or 0.
+	 */
+	public static function group_for_coupons( $applied ) {
+		$applied = self::parse_coupon_list( implode( ',', (array) $applied ) );
+
+		if ( empty( $applied ) ) {
+			return 0;
+		}
+
+		// Ordered by name, so the answer is the same on every request when
+		// two groups claim the same coupon.
+		foreach ( self::get_groups() as $group ) {
+			$codes = self::parse_coupon_list( isset( $group->shipping_coupons ) ? $group->shipping_coupons : '' );
+
+			if ( array_intersect( $codes, $applied ) ) {
+				return (int) $group->id;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Split a comma/whitespace separated list into normalised coupon codes.
+	 *
+	 * @param string $list Raw list.
+	 * @return string[]
+	 */
+	public static function parse_coupon_list( $list ) {
+		$codes = array();
+
+		foreach ( preg_split( '/[\s,]+/', (string) $list ) as $code ) {
+			$code = wc_format_coupon_code( $code );
+			if ( '' !== $code ) {
+				$codes[] = $code;
+			}
+		}
+
+		return array_values( array_unique( $codes ) );
 	}
 
 	/**
