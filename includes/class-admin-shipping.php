@@ -64,6 +64,9 @@ class WC_EDM_Admin_Shipping {
 
 		WC_EDM_DB::replace_shipping_rules( $group_id, $rules );
 
+		$coupons = isset( $_POST['shipping_coupons'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_coupons'] ) ) : '';
+		WC_EDM_DB::set_group_shipping_coupons( $group_id, WC_EDM_DB::parse_coupon_list( $coupons ) );
+
 		wp_safe_redirect(
 			WC_EDM_Helpers::admin_url(
 				array(
@@ -189,6 +192,24 @@ class WC_EDM_Admin_Shipping {
 				<?php endforeach; ?>
 			</ul>
 			<p class="description"><?php esc_html_e( 'Drag to reorder — the order here controls the order shipping methods appear in at checkout.', 'wc-email-discount' ); ?></p>
+
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="wc-edm-shipping-coupons"><?php esc_html_e( 'Coupon codes', 'wc-email-discount' ); ?></label></th>
+					<td>
+						<input type="text" id="wc-edm-shipping-coupons" name="shipping_coupons" class="regular-text" list="wc-edm-coupon-list"
+							value="<?php echo esc_attr( implode( ', ', WC_EDM_DB::get_group_shipping_coupons( $group_id ) ) ); ?>">
+						<datalist id="wc-edm-coupon-list">
+							<?php foreach ( WC_EDM_Helpers::get_coupon_codes() as $code ) : ?>
+								<option value="<?php echo esc_attr( $code ); ?>"></option>
+							<?php endforeach; ?>
+						</datalist>
+						<p class="description">
+							<?php esc_html_e( 'A customer with one of these coupons in the cart gets this group\'s shipping rules too, whatever their email address. Separate several with commas. Only the shipping rules follow the coupon — the coupon gives its own discount, not the group\'s. To keep the shipping for the right people, restrict the coupon to their addresses under the coupon\'s "Usage restriction" → "Allowed emails" in WooCommerce.', 'wc-email-discount' ); ?>
+						</p>
+					</td>
+				</tr>
+			</table>
 
 			<p class="submit">
 				<button type="submit" class="button button-primary"><?php esc_html_e( 'Save Shipping Rules', 'wc-email-discount' ); ?></button>

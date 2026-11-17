@@ -56,7 +56,7 @@ class WC_EDM_Frontend {
 	 */
 	public function key_packages_to_match( $packages ) {
 		$match = $this->get_current_match();
-		$key   = $match ? (int) $match->id : 0;
+		$key   = ( $match ? (int) $match->id : 0 ) . ':' . $this->shipping_group_id( $match );
 
 		foreach ( $packages as $index => $package ) {
 			$packages[ $index ]['wc_edm_match'] = $key;
@@ -367,12 +367,13 @@ class WC_EDM_Frontend {
 	 * @return array
 	 */
 	public function filter_shipping_rates( $rates, $package ) {
-		$match = $this->get_current_match();
+		$match    = $this->get_current_match();
+		$group_id = $this->shipping_group_id( $match );
 
-		// $match is null for a customer who matches nothing — the common case,
-		// and the one this whole method exists to constrain now.
-		if ( $match && 'group' === $match->assignment_type && $match->group_id ) {
-			$rates = $this->apply_group_shipping_rules( $rates, (int) $match->group_id );
+		// 0 for a customer who matches nothing and holds no linked coupon —
+		// the common case, and the one this whole method exists to constrain.
+		if ( $group_id ) {
+			$rates = $this->apply_group_shipping_rules( $rates, $group_id );
 		} else {
 			// 🔴 Everyone else — including a matched customer whose assignment
 			// is not a group — must not see a method some group reserved.
@@ -395,6 +396,28 @@ class WC_EDM_Frontend {
 		}
 
 		return $rates;
+	}
+
+	/**
+	 * The group whose shipping rules apply to this customer, or 0.
+	 *
+	 * An email assigned to a group wins. Otherwise a coupon in the cart that a
+	 * group lists under "Coupon codes" gives that group's shipping rules — the
+	 * shipping only; the group's percentage discount stays with its emails.
+	 *
+	 * @param object|null $match Email assignment row.
+	 * @return int
+	 */
+	private function shipping_group_id( $match ) {
+		if ( $match && 'group' === $match->assignment_type && $match->group_id ) {
+			return (int) $match->group_id;
+		}
+
+		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+			return 0;
+		}
+
+		return WC_EDM_DB::group_for_coupons( WC()->cart->get_applied_coupons() );
 	}
 
 	/**
