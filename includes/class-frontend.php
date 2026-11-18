@@ -263,6 +263,16 @@ class WC_EDM_Frontend {
 			return;
 		}
 
+		// 🔴 A group's own coupon and the group's percentage are the same deal
+		// offered two ways, never two deals. Before 1.8.1 a member who also
+		// typed the group's coupon got both: 20% off from the coupon, then 20%
+		// off what was left — 36% in all, on a live order. The coupon wins,
+		// because it is the discount the customer chose and can see.
+		$own_coupons = WC_EDM_DB::get_group_shipping_coupons( (int) $group->id );
+		if ( $own_coupons && array_intersect( $own_coupons, WC_EDM_DB::parse_coupon_list( implode( ',', $cart->get_applied_coupons() ) ) ) ) {
+			return;
+		}
+
 		$category_ids = WC_EDM_DB::get_group_category_ids( (int) $group->id );
 
 		if ( empty( $category_ids ) ) {
