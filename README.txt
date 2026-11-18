@@ -4,7 +4,7 @@ Tags: woocommerce, discount, email, shipping, coupon
 Requires at least: 5.8
 Tested up to: 7.1.2
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 WC requires at least: 6.0
 WC tested up to: 11.1.2
 License: GPLv2 or later
@@ -96,6 +96,9 @@ so discounts and shipping rules apply immediately.
 The most specific match wins: exact email, then domain, then partial match.
 
 == Changelog ==
+
+= 1.8.1 =
+* A group member who uses one of the group's own coupons (listed under Shipping Rules → Coupon codes) now gets the coupon's discount instead of the group's, never both. Before, the two stacked: 20% from the coupon and then 20% off what was left. A coupon the group does not list works as before.
 
 = 1.8.0 =
 * Shipping rules can follow a coupon. Under Shipping Rules each group has a new "Coupon codes" field: a customer with one of those coupons in the cart gets the group's shipping methods, including the ones marked "Only", whatever email address they use. Only the shipping follows the coupon; the coupon gives its own discount, and the group's percentage stays with the group's email addresses. To keep the shipping for the right people, restrict the coupon to their addresses under "Allowed emails" in WooCommerce.
