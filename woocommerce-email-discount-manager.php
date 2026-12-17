@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Nolimit Discounts
- * Plugin URI:  https://gitea.nolimit.dk/kw/woo-discount-manager
+ * Plugin URI:  https://gitea.nolimit.dk/kw/nolimit-discounts-dist
  * Update URI:  https://gitea.nolimit.dk/kw/nolimit-discounts-dist
  * Description: Apply discounts and show/hide shipping methods based on the customer's email address (full address, domain or partial match).
  * Version:     1.8.1
